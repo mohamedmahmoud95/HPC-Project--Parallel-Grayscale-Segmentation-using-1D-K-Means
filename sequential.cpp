@@ -28,9 +28,16 @@ int main(int argc, char** argv)
         if (gray[i] < lo) lo = gray[i];
         if (gray[i] > hi) hi = gray[i];
     }
-    
+
     printf("Image : %s (%d x %d = %ld pixels)\n", inputPath, width, height, n);
 
+    printf("Range : darkest = %d, brightest = %d\n", lo, hi);
+
+    if (!save_gray(outputPath, gray, width, height))
+        printf("could not write %s\n", outputPath);
+
     stbi_image_free(rgb);
+    free(gray);
+
     return 0;
 }
