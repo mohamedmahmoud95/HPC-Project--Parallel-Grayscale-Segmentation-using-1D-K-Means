@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "utils.h"
+#include <chrono>
 
 int main(int argc, char** argv)
 {
@@ -25,7 +26,12 @@ int main(int argc, char** argv)
     long n = (long)width * height;
 
     unsigned char* gray = (unsigned char*)malloc(n);
+    // calloc fills it with zeros, so every pixel starts in cluster 0
+    unsigned char* label = (unsigned char*)calloc(n, 1);
+    unsigned char* result = (unsigned char*)malloc(n);
 
+    // only the computation is timed, not reading/writing the image
+    auto start = std::chrono::steady_clock::now();
     int lo = 255, hi = 0;
     for (long i = 0; i < n; i++) {
         gray[i] = to_gray(rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]);
@@ -33,23 +39,11 @@ int main(int argc, char** argv)
         if (gray[i] > hi) hi = gray[i];
     }
 
-    printf("Image : %s (%d x %d = %ld pixels)\n", inputPath, width, height, n);
-
-    printf("Range : darkest = %d, brightest = %d\n", lo, hi);
-
     double centroid[MAX_K];
     long long sum[MAX_K];
     long count[MAX_K];
 
     init_centroids(centroid, k, lo, hi);
-
-    printf("Start:");
-    for (int j = 0; j < k; j++)
-        printf(" %.2f", centroid[j]);
-    printf("\n");
-
-    // calloc fills it with zeros, so every pixel starts in cluster 0
-    unsigned char* label = (unsigned char*)calloc(n, 1);
 
     int iterations = 0;
     while (iterations < MAX_ITERATIONS) {
@@ -84,7 +78,6 @@ int main(int argc, char** argv)
     }
 
     // replace every pixel with the mean of its cluster
-    unsigned char* result = (unsigned char*)malloc(n);
     for (long i = 0; i < n; i++)
         result[i] = (unsigned char)(centroid[label[i]] + 0.5);
 
