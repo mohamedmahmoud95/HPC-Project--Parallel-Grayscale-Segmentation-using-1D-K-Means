@@ -65,17 +65,31 @@ int main(int argc, char** argv)
         long changed = 0;
 
         // assignment: every pixel goes to its closest centroid
-        #pragma omp parallel for schedule(static) reduction(+ : changed)
-        for (long i = 0; i < n; i++) {
-            int best = nearest_centroid(centroid, k, gray[i]);
-            if (best != label[i]) {
-                label[i] = best;
-                changed++;
+        #pragma omp parallel
+        {
+            // each thread adds into its own arrays first, so threads never
+            // write the shared sum/count at the same time
+            long long localSum[MAX_K] = {0};
+            long localCount[MAX_K] = {0};
+
+            #pragma omp for schedule(static) reduction(+ : changed)
+            for (long i = 0; i < n; i++) {
+                int best = nearest_centroid(centroid, k, gray[i]);
+                if (best != label[i]) {
+                    label[i] = best;
+                    changed++;
+                }
+                localSum[best] += gray[i];
+                localCount[best]++;
             }
+
+            // merge: only k additions per thread, one thread at a time
             #pragma omp critical
             {
-                sum[best] += gray[i];
-                count[best]++;
+                for (int j = 0; j < k; j++) {
+                    sum[j] += localSum[j];
+                    count[j] += localCount[j];
+                }
             }
         }
 
