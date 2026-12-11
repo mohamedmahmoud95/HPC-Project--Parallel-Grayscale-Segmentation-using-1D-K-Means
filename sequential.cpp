@@ -1,0 +1,109 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include "utils.h"
+#include <chrono>
+
+int main(int argc, char** argv)
+{
+    if (argc < 4) {
+        printf("usage: %s <input image> <output.png> <K>\n", argv[0]);
+        return 1;
+    }
+
+    const char* inputPath = argv[1];
+    const char* outputPath = argv[2];
+    int k = atoi(argv[3]);
+    if (k < 1 || k > MAX_K) {
+        printf("K must be between 1 and %d\n", MAX_K);
+        return 1;
+    }
+    int width, height;
+    unsigned char* rgb = load_rgb(inputPath, &width, &height);
+    if (rgb == NULL) {
+        printf("could not read %s\n", inputPath);
+        return 1;
+    }
+    long n = (long)width * height;
+
+    unsigned char* gray = (unsigned char*)malloc(n);
+    // calloc fills it with zeros, so every pixel starts in cluster 0
+    unsigned char* label = (unsigned char*)calloc(n, 1);
+    unsigned char* result = (unsigned char*)malloc(n);
+
+    // only the computation is timed, not reading/writing the image
+    auto start = std::chrono::steady_clock::now();
+    int lo = 255, hi = 0;
+    for (long i = 0; i < n; i++) {
+        gray[i] = to_gray(rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]);
+        if (gray[i] < lo) lo = gray[i];
+        if (gray[i] > hi) hi = gray[i];
+    }
+
+    double centroid[MAX_K];
+    long long sum[MAX_K];
+    long count[MAX_K];
+
+    init_centroids(centroid, k, lo, hi);
+
+    int iterations = 0;
+    while (iterations < MAX_ITERATIONS) {
+        iterations++;
+
+        for (int j = 0; j < k; j++) {
+            sum[j] = 0;
+            count[j] = 0;
+        }
+        long changed = 0;
+
+        // assignment: every pixel goes to its closest centroid
+        for (long i = 0; i < n; i++) {
+            int best = nearest_centroid(centroid, k, gray[i]);
+            if (best != label[i]) {
+                label[i] = best;
+                changed++;
+            }
+            sum[best] += gray[i];
+            count[best]++;
+        }
+
+        // update: each centroid becomes the mean of its pixels
+        // (an empty cluster keeps its old centroid)
+        for (int j = 0; j < k; j++)
+            if (count[j] > 0)
+                centroid[j] = (double)sum[j] / count[j];
+
+        // no pixel moved -> centroids won't move either, so we're done
+        if (changed == 0 && iterations > 1)
+            break;
+    }
+
+    // replace every pixel with the mean of its cluster
+    for (long i = 0; i < n; i++)
+        result[i] = (unsigned char)(centroid[label[i]] + 0.5);
+
+    auto end = std::chrono::steady_clock::now();
+    double ms = std::chrono::duration<double, std::milli>(end - start).count();
+
+    printf("Image      : %s (%d x %d = %ld pixels)\n", inputPath, width, height, n);
+    printf("Range      : darkest = %d, brightest = %d\n", lo, hi);
+    printf("K          : %d\n", k);
+    printf("Iterations : %d\n", iterations);
+    printf("Centroids  :");
+
+    for (int j = 0; j < k; j++)
+        printf(" %.2f", centroid[j]);
+    printf("\n");
+    
+    printf("Time       : %.3f ms\n", ms);
+
+
+    if (!save_gray(outputPath, result, width, height))
+        printf("could not write %s\n", outputPath);
+
+    stbi_image_free(rgb);
+    free(gray);
+    free(label);
+    free(result);
+
+    return 0;
+}
