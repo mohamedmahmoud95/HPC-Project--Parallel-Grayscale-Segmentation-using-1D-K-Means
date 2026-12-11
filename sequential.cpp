@@ -87,7 +87,7 @@ int main(int argc, char** argv)
 
     stbi_image_free(rgb);
     free(gray);
-    
+    free(label);
 
     return 0;
 }
