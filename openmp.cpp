@@ -86,6 +86,7 @@ int main(int argc, char** argv)
     }
 
     // replace every pixel with the mean of its cluster
+    #pragma omp parallel for schedule(static)
     for (long i = 0; i < n; i++)
         result[i] = (unsigned char)(centroid[label[i]] + 0.5);
 
