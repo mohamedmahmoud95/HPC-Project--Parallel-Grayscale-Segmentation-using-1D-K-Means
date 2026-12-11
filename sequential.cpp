@@ -88,11 +88,21 @@ int main(int argc, char** argv)
     for (long i = 0; i < n; i++)
         result[i] = (unsigned char)(centroid[label[i]] + 0.5);
 
-    printf("Iterations: %d\n", iterations);
-    printf("Centroids:");
+    auto end = std::chrono::steady_clock::now();
+    double ms = std::chrono::duration<double, std::milli>(end - start).count();
+
+    printf("Image      : %s (%d x %d = %ld pixels)\n", inputPath, width, height, n);
+    printf("Range      : darkest = %d, brightest = %d\n", lo, hi);
+    printf("K          : %d\n", k);
+    printf("Iterations : %d\n", iterations);
+    printf("Centroids  :");
+
     for (int j = 0; j < k; j++)
         printf(" %.2f", centroid[j]);
     printf("\n");
+    
+    printf("Time       : %.3f ms\n", ms);
+
 
     if (!save_gray(outputPath, result, width, height))
         printf("could not write %s\n", outputPath);
