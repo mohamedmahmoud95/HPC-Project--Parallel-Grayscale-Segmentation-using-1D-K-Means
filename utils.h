@@ -11,7 +11,7 @@
 // Labels are stored in one byte, 
 // and a grayscale image can't have more than 256 different values anyway.
 #define MAX_K 256
-#define MAX_ITER 100
+#define MAX_ITERATIONS 100
 
 // Reads jpg/png/bmp and always gives back 3 bytes per pixel (R, G, B).
 unsigned char* load_rgb(const char* path, int* width, int* height)

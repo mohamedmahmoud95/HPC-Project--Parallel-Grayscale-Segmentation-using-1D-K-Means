@@ -48,46 +48,59 @@ int main(int argc, char** argv)
         printf(" %.2f", centroid[j]);
     printf("\n");
 
-    unsigned char* label = (unsigned char*)malloc(n);
+    // calloc fills it with zeros, so every pixel starts in cluster 0
+    unsigned char* label = (unsigned char*)calloc(n, 1);
 
-    for (int j = 0; j < k; j++) {
-        sum[j] = 0;
-        count[j] = 0;
+    int iterations = 0;
+    while (iterations < MAX_ITERATIONS) {
+        iterations++;
+
+        for (int j = 0; j < k; j++) {
+            sum[j] = 0;
+            count[j] = 0;
+        }
+        long changed = 0;
+
+        // assignment: every pixel goes to its closest centroid
+        for (long i = 0; i < n; i++) {
+            int best = nearest_centroid(centroid, k, gray[i]);
+            if (best != label[i]) {
+                label[i] = best;
+                changed++;
+            }
+            sum[best] += gray[i];
+            count[best]++;
+        }
+
+        // update: each centroid becomes the mean of its pixels
+        // (an empty cluster keeps its old centroid)
+        for (int j = 0; j < k; j++)
+            if (count[j] > 0)
+                centroid[j] = (double)sum[j] / count[j];
+
+        // no pixel moved -> centroids won't move either, so we're done
+        if (changed == 0 && iterations > 1)
+            break;
     }
 
-    // assignment: every pixel goes to its closest centroid
-    for (long i = 0; i < n; i++) {
-        int best = nearest_centroid(centroid, k, gray[i]);
-        label[i] = best;
-        sum[best] += gray[i];
-        count[best]++;
-    }
+    // replace every pixel with the mean of its cluster
+    unsigned char* result = (unsigned char*)malloc(n);
+    for (long i = 0; i < n; i++)
+        result[i] = (unsigned char)(centroid[label[i]] + 0.5);
 
-    // update: each centroid becomes the mean of its pixels
-    // (an empty cluster keeps its old centroid)
-    for (int j = 0; j < k; j++)
-        if (count[j] > 0)
-            centroid[j] = (double)sum[j] / count[j];
-
-    printf("After:");
+    printf("Iterations: %d\n", iterations);
+    printf("Centroids:");
     for (int j = 0; j < k; j++)
         printf(" %.2f", centroid[j]);
     printf("\n");
 
-    long total = 0;
-    printf("Count:");
-    for (int j = 0; j < k; j++) {
-        printf(" %ld", count[j]);
-        total += count[j];
-    }
-    printf("  (total %ld, should be %ld)\n", total, n);
-
-    if (!save_gray(outputPath, gray, width, height))
+    if (!save_gray(outputPath, result, width, height))
         printf("could not write %s\n", outputPath);
 
     stbi_image_free(rgb);
     free(gray);
     free(label);
+    free(result);
 
     return 0;
 }
