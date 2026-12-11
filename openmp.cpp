@@ -65,14 +65,18 @@ int main(int argc, char** argv)
         long changed = 0;
 
         // assignment: every pixel goes to its closest centroid
+        #pragma omp parallel for schedule(static) reduction(+ : changed)
         for (long i = 0; i < n; i++) {
             int best = nearest_centroid(centroid, k, gray[i]);
             if (best != label[i]) {
                 label[i] = best;
                 changed++;
             }
-            sum[best] += gray[i];
-            count[best]++;
+            #pragma omp critical
+            {
+                sum[best] += gray[i];
+                count[best]++;
+            }
         }
 
         // update: each centroid becomes the mean of its pixels
