@@ -41,6 +41,7 @@ int main(int argc, char** argv)
     // only the computation is timed, not reading/writing the image
     double start = omp_get_wtime();
     int lo = 255, hi = 0;
+    #pragma omp parallel for schedule(static) reduction(min : lo) reduction(max : hi)
     for (long i = 0; i < n; i++) {
         gray[i] = to_gray(rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]);
         if (gray[i] < lo) lo = gray[i];
